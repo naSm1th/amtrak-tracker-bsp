@@ -1,0 +1,37 @@
+#!/bin/sh
+#
+# Launches wpa_supplicant in socket control mode.
+#
+
+DAEMON="/usr/sbin/wpa_supplicant"
+PIDFILE="/var/run/wpa_supplicant.pid"
+CONTROL_SOCKET="/var/run/wpa_supplicant"
+IFACE="wlan0"
+
+case "$1" in
+  start)
+    printf "Starting wpa_supplicant: "
+    # Wait briefly if the wireless driver loads asynchronously
+    for i in $(seq 1 10); do
+      [ -e "/sys/class/net/$IFACE" ] && break
+      sleep 0.5
+    done
+    ip link set "$IFACE" up
+    start-stop-daemon -S -q -p "$PIDFILE" -m -b -x "$DAEMON" -- -i "$IFACE" -C "$CONTROL_SOCKET"  -s
+    [ $? = 0 ] && echo "OK" || echo "FAIL"
+    ;;
+  stop)
+    printf "Stopping wpa_supplicant: "
+    start-stop-daemon -K -q -p "$PIDFILE"
+    rm -f "$PIDFILE"
+    echo "OK"
+    ;;
+  restart|reload)
+    "$0" stop
+    "$0" start
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+    ;;
+esac
